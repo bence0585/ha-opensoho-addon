@@ -1,5 +1,5 @@
 name: Zipline
-version: "4.8.2-9"
+version: "4.8.2-10"
 slug: zipline
 description: Képek és videoklipek megosztása Discord-beágyazással (ShareX / Flameshot feltöltő szerver)
 url: https://github.com/diced/zipline
@@ -23,7 +23,9 @@ options:
   return_https_urls: true
   trust_proxy: true
   default_domain: ""
+  max_file_size: "10gb"
 schema:
   return_https_urls: bool
   trust_proxy: bool
   default_domain: str?
+  max_file_size: str?

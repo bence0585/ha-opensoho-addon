@@ -51,6 +51,8 @@ export CORE_RETURN_HTTPS_URLS="$(jq -r '.return_https_urls // true' "$OPTS")"
 export CORE_TRUST_PROXY="$(jq -r '.trust_proxy // true' "$OPTS")"
 DOMAIN="$(jq -r '.default_domain // empty' "$OPTS")"
 [ -n "$DOMAIN" ] && export CORE_DEFAULT_DOMAIN="$DOMAIN"
+MAXSZ="$(jq -r '.max_file_size // empty' "$OPTS")"
+[ -n "$MAXSZ" ] && export FILES_MAX_FILE_SIZE="$MAXSZ"
 mkdir -p "$CORE_TEMP_DIRECTORY"
 
 stop() {

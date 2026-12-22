@@ -91,6 +91,18 @@
 	handle @vault {
 		reverse_proxy 192.168.1.10:7277
 	}
+	# SSO portal (Authelia on OMV). LAN and Tailscale only: never add it to the tunnel.
+	@auth host auth.gbnc.hu
+	handle @auth {
+		@outside not remote_ip private_ranges 100.64.0.0/10
+		respond @outside 403
+		reverse_proxy https://192.168.1.32:9091 {
+			transport http {
+				tls_trust_pool file /etc/caddy/authelia.crt
+				tls_server_name auth.gbnc.hu
+			}
+		}
+	}
 	handle {
 		respond "Ismeretlen host" 404
 	}

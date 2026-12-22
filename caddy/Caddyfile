@@ -91,19 +91,101 @@
 	handle @vault {
 		reverse_proxy 192.168.1.10:7277
 	}
-	# SSO portal (Authelia on OMV). LAN and Tailscale only: never add it to the tunnel.
-	@auth host auth.gbnc.hu
-	handle @auth {
-		@outside not remote_ip private_ranges 100.64.0.0/10
-		respond @outside 403
-		reverse_proxy https://192.168.1.32:9091 {
-			transport http {
-				tls_trust_pool file /etc/caddy/authelia.crt
-				tls_server_name auth.gbnc.hu
-			}
-		}
-	}
 	handle {
 		respond "Ismeretlen host" 404
+	}
+}
+
+# SSO names. Separate subdomain, so the Authelia cookie (domain lan.gbnc.hu) is
+# never sent to md/tan and the other apps. LAN and Tailscale only: never add
+# these names to the tunnel.
+(authelia_upstream) {
+	transport http {
+		tls_trust_pool file /etc/caddy/authelia.crt
+		tls_server_name auth.lan.gbnc.hu
+	}
+}
+
+(sso) {
+	request_header -Remote-*
+	forward_auth https://192.168.1.32:9091 {
+		uri /api/authz/forward-auth
+		import authelia_upstream
+	}
+}
+
+# Proxy to an app without handing it the SSO session cookie.
+(app) {
+	reverse_proxy {args[0]} {
+		header_up Cookie "authelia_lan_session=[^;]*(;\s*|$)" ""
+	}
+}
+
+*.lan.gbnc.hu {
+	tls {
+		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+		resolvers 1.1.1.1
+	}
+
+	route {
+		@outside not remote_ip private_ranges 100.64.0.0/10
+		respond @outside 403
+
+		# md/tan serve arbitrary HTML and count as "same-site": from any other
+		# origin only a plain top-level page load is allowed.
+		@foreign {
+			header_regexp Sec-Fetch-Site ^(same-site|cross-site)$
+			not {
+				method GET HEAD
+				header Sec-Fetch-Mode navigate
+				header Sec-Fetch-Dest document
+			}
+		}
+		respond @foreign 403
+		@badorigin {
+			header Origin *
+			not header_regexp Origin ^https://[a-z0-9-]+\.lan\.gbnc\.hu$
+		}
+		respond @badorigin 403
+
+		@auth host auth.lan.gbnc.hu
+		handle @auth {
+			reverse_proxy https://192.168.1.32:9091 {
+				import authelia_upstream
+			}
+		}
+		@dash host dash.lan.gbnc.hu
+		handle @dash {
+			import sso
+			import app 192.168.1.32:3000
+		}
+		@wiki host wiki.lan.gbnc.hu
+		handle @wiki {
+			import sso
+			import app 192.168.1.32:8081
+		}
+		@kuma host kuma.lan.gbnc.hu
+		handle @kuma {
+			import sso
+			import app 192.168.1.10:3001
+		}
+		@homarr host homarr.lan.gbnc.hu
+		handle @homarr {
+			import sso
+			import app 192.168.1.10:7575
+		}
+		@bookstack host bookstack.lan.gbnc.hu
+		handle @bookstack {
+			import sso
+			# BookStack builds http:// links; have them upgraded to https.
+			header +Content-Security-Policy upgrade-insecure-requests
+			reverse_proxy 192.168.1.10:2665 {
+				header_up Cookie "authelia_lan_session=[^;]*(;\s*|$)" ""
+				header_down Location ^http://bookstack\.lan\.gbnc\.hu https://bookstack.lan.gbnc.hu
+			}
+		}
+		handle {
+			respond "Ismeretlen host" 404
+		}
 	}
 }

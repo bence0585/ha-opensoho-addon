@@ -130,6 +130,9 @@
 	route {
 		@outside not remote_ip private_ranges 100.64.0.0/10
 		respond @outside 403
+		# anything that came through Cloudflare (e.g. a mistaken tunnel route)
+		@cloudflare header Cf-Connecting-Ip *
+		respond @cloudflare 403
 
 		# md/tan serve arbitrary HTML and count as "same-site": from any other
 		# origin only a plain top-level page load is allowed.
@@ -144,7 +147,7 @@
 		respond @foreign 403
 		@badorigin {
 			header Origin *
-			not header_regexp Origin ^https://[a-z0-9-]+\.lan\.gbnc\.hu$
+			not header_regexp Origin ^https://(auth|dash|wiki|kuma|homarr|bookstack)\.lan\.gbnc\.hu$
 		}
 		respond @badorigin 403
 

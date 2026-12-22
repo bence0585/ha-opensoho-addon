@@ -1,5 +1,5 @@
 name: Caddy LAN proxy
-version: "1.1.0"
+version: "1.1.1"
 slug: caddy_lan
 description: Helyi (LAN) HTTPS reverse proxy a *.gbnc.hu nevekhez, Cloudflare DNS-challenge wildcard tanúsítvánnyal
 url: https://github.com/bence0585/ha-opensoho-addon
